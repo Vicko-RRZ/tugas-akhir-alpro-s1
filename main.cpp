@@ -61,11 +61,38 @@ void lihatBarang() {
     cout << "Jumlah jenis barang: " << jumlahBarang << '\n';
 }
 
+void cariBarang() {
+    cout << "\n--- CARI BARANG ---\n";
+    if (jumlahBarang == 0) {
+        cout << "Belum ada barang untuk dicari.\n";
+        return;
+    }
+
+    string kataKunci;
+    cout << "Masukkan kata kunci nama barang: ";
+    getline(cin >> ws, kataKunci);
+    if (!cin) return;
+
+    bool ditemukan = false;
+    for (int i = 0; i < jumlahBarang; i++) {
+        if (nama[i].find(kataKunci) != string::npos) {
+            cout << i + 1 << ". " << nama[i]
+                 << " | Harga: Rp" << harga[i]
+                 << " | Stok: " << stok[i] << '\n';
+            ditemukan = true;
+        }
+    }
+
+    if (!ditemukan) {
+        cout << "Barang dengan kata kunci \"" << kataKunci << "\" tidak ditemukan.\n";
+    }
+}
+
 void tampilkanMenu() {
     cout << "\n=== PROGRAM KASIR ===\n";
     cout << "1. Tambah barang\n";
     cout << "2. Lihat barang\n";
-    cout << "3. Cari barang    (belum tersedia)\n";
+    cout << "3. Cari barang\n";
     cout << "4. Urutkan barang (belum tersedia)\n";
     cout << "5. Transaksi      (belum tersedia)\n";
     cout << "6. Keluar\n";
@@ -82,7 +109,9 @@ int main() {
                 tambahBarang();
             } else if (pilihan == 2) {
                 lihatBarang();
-            } else if (pilihan >= 3 && pilihan <= 5) {
+            } else if (pilihan == 3) {
+                cariBarang();
+            } else if (pilihan == 4 || pilihan == 5) {
                 cout << "Fitur ini akan dibuat pada tahap berikutnya.\n";
             } else if (pilihan == 6) {
                 cout << "Terima kasih. Program selesai.\n";
