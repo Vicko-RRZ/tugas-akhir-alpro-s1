@@ -14,6 +14,7 @@ enum Kategori {
     MINUMAN = 2
 };
 
+// Kategori menentukan detail yang dipakai: berat makanan atau volume minuman.
 union DetailBarang {
     int beratGram;
     int volumeMl;
@@ -27,10 +28,11 @@ struct Barang {
     DetailBarang detail;
 };
 
-Barang * daftarBarang = nullptr;
+Barang* daftarBarang = nullptr;
 int jumlahBarang = 0;
 int kapasitas = 2;
 
+// Array penuh: salin barang ke array lebih besar, lalu lepas array lama.
 bool perbesarArray() {
     int kapasitasBaru = kapasitas * 2;
     if (kapasitasBaru > BATAS_BARANG) kapasitasBaru = BATAS_BARANG;
@@ -79,15 +81,16 @@ bool bacaTeks(const string& pesan, string& hasil) {
     while (true) {
         cout << pesan;
         if (!getline(cin, hasil)) return false;
-        if (hasil.find_first_not_of(" \t\r") == string::npos) {
+        size_t awal = hasil.find_first_not_of(" \t\r");
+        if (awal == string::npos) {
             cout << "Input tidak boleh kosong.\n";
             continue;
         }
 
-        istringstream pemeriksaan(hasil);
-        string perintah, sisa;
-        pemeriksaan >> perintah;
-        if (perintah == "/batal" && !(pemeriksaan >> sisa)) {
+        // Rapikan spasi tepi agar " /batal " juga dikenali.
+        size_t akhir = hasil.find_last_not_of(" \t\r");
+        hasil = hasil.substr(awal, akhir - awal + 1);
+        if (hasil == "/batal") {
             cout << "Proses dibatalkan. Kembali ke menu utama.\n";
             return false;
         }
@@ -95,6 +98,7 @@ bool bacaTeks(const string& pesan, string& hasil) {
     }
 }
 
+// Membaca satu baris utuh supaya angka bercampur huruf seperti 12abc ditolak.
 bool bacaAngka(const string& pesan, long long minimum,
                long long maksimum, long long& hasil) {
     string baris;
@@ -119,17 +123,13 @@ bool bacaJawaban(const string& pesan, bool& ya) {
     string baris;
     while (true) {
         if (!bacaTeks(pesan, baris)) return false;
-        istringstream input(baris);
-        char jawaban, sisa;
-        if ((input >> jawaban) && !(input >> sisa)) {
-            if (jawaban == 'y' || jawaban == 'Y') {
-                ya = true;
-                return true;
-            }
-            if (jawaban == 'n' || jawaban == 'N') {
-                ya = false;
-                return true;
-            }
+        if (baris == "y" || baris == "Y") {
+            ya = true;
+            return true;
+        }
+        if (baris == "n" || baris == "N") {
+            ya = false;
+            return true;
         }
         cout << "Jawab dengan y atau n.\n";
     }
@@ -225,6 +225,7 @@ void tambahStok() {
          << ". Stok sekarang: " << daftarBarang[id].stok << '\n';
 }
 
+// Linear search: periksa nama satu per satu, dengan kecocokan sebagian teks.
 void cariBarang() {
     cout << "\n--- CARI BARANG ---\n";
     if (jumlahBarang == 0) {
@@ -246,12 +247,14 @@ void cariBarang() {
     }
 }
 
+// Pointer menukar seluruh struct agar nama, stok, kategori, dan detail tetap sesuai.
 void tukarBarang(Barang* a, Barang* b) {
     Barang sementara = *a;
     *a = *b;
     *b = sementara;
 }
 
+// Bubble sort membandingkan pasangan harga yang bersebelahan.
 void urutkanBarang() {
     cout << "\n--- URUTKAN BARANG ---\n";
     if (jumlahBarang < 2) {
@@ -279,12 +282,9 @@ void urutkanBarang() {
     lihatBarang();
 }
 
-void prosesTransaksi(int* keranjang) {
+// true jika pembayaran selesai; false jika dibatalkan atau input berakhir.
+bool prosesTransaksi(int* keranjang) {
     cout << "\n--- TRANSAKSI KASIR ---\n";
-    if (jumlahBarang == 0) {
-        cout << "Belum ada barang untuk ditransaksikan.\n";
-        return;
-    }
 
     long long totalBayar = 0;
     bool lanjut = true;
@@ -295,12 +295,10 @@ void prosesTransaksi(int* keranjang) {
         long long nomorBarang, jumlahBeli;
         if (!bacaAngka("Pilih nomor barang (0 = batalkan transaksi): ",
                        0, jumlahBarang, nomorBarang)) {
-            cout << "Transaksi dibatalkan. Stok tidak berubah.\n";
-            return;
+            return false;
         }
         if (nomorBarang == 0) {
-            cout << "Transaksi dibatalkan. Stok tidak berubah.\n";
-            return;
+            return false;
         }
 
         int id = static_cast<int>(nomorBarang) - 1;
@@ -311,8 +309,7 @@ void prosesTransaksi(int* keranjang) {
         }
         cout << "Sisa yang bisa dibeli: " << sisaStok << '\n';
         if (!bacaAngka("Jumlah beli: ", 1, sisaStok, jumlahBeli)) {
-            cout << "Transaksi dibatalkan. Stok tidak berubah.\n";
-            return;
+            return false;
         }
 
         long long subtotal = daftarBarang[id].harga * jumlahBeli;
@@ -324,8 +321,7 @@ void prosesTransaksi(int* keranjang) {
         totalBayar += subtotal;
         cout << "Ditambahkan ke pesanan (Subtotal: Rp" << subtotal << ").\n";
         if (!bacaJawaban("Tambah item lain? (y/n): ", lanjut)) {
-            cout << "Transaksi dibatalkan. Stok tidak berubah.\n";
-            return;
+            return false;
         }
     }
 
@@ -341,22 +337,21 @@ void prosesTransaksi(int* keranjang) {
     bool konfirmasi;
     if (!bacaJawaban("Lanjut ke pembayaran? (y/n): ", konfirmasi)
         || !konfirmasi) {
-        cout << "Transaksi dibatalkan. Stok tidak berubah.\n";
-        return;
+        return false;
     }
 
     long long uangBayar;
     while (true) {
         if (!bacaAngka("Uang pembayaran (Rp, 0 = batalkan): ",
                        0, MAKS_UANG, uangBayar) || uangBayar == 0) {
-            cout << "Transaksi dibatalkan. Stok tidak berubah.\n";
-            return;
+            return false;
         }
         if (uangBayar >= totalBayar) break;
         cout << "Uang kurang Rp" << totalBayar - uangBayar
              << ". Masukkan ulang jumlah uang pembayaran.\n";
     }
 
+    // Stok baru dikurangi setelah pembayaran cukup, sehingga batal tidak mengubahnya.
     for (int i = 0; i < jumlahBarang; i++) {
         daftarBarang[i].stok -= keranjang[i];
     }
@@ -378,6 +373,7 @@ void prosesTransaksi(int* keranjang) {
     cout << "UANG BAYAR: Rp" << uangBayar << '\n';
     cout << "KEMBALIAN: Rp" << uangBayar - totalBayar << '\n';
     cout << "==================================================\n";
+    return true;
 }
 
 void transaksi() {
@@ -390,8 +386,12 @@ void transaksi() {
         cout << "Memori keranjang tidak cukup.\n";
         return;
     }
-    prosesTransaksi(keranjang);
+    // Keranjang tetap dilepas, baik transaksi berhasil maupun dibatalkan.
+    bool selesai = prosesTransaksi(keranjang);
     delete[] keranjang;
+    if (!selesai) {
+        cout << "Transaksi dibatalkan. Stok tidak berubah.\n";
+    }
 }
 
 void tampilkanMenu() {
