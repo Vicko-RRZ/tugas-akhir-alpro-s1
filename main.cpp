@@ -1,49 +1,187 @@
 #include <iostream>
-#include <limits>
+#include <new>
+#include <sstream>
 #include <string>
 using namespace std;
 
-const int MAKS_BARANG = 100;
-string nama[MAKS_BARANG];
-long long harga[MAKS_BARANG];
-int stok[MAKS_BARANG];
-int jumlahBarang = 0;
+const int BATAS_BARANG = 10000;
+const int MAKS_STOK = 1000000;
+const long long MAKS_HARGA = 1000000000;
+const long long MAKS_UANG = 1000000000000000000LL;
 
+enum Kategori {
+    MAKANAN = 1,
+    MINUMAN = 2
+};
+
+union DetailBarang {
+    int beratGram;
+    int volumeMl;
+};
+
+struct Barang {
+    string nama;
+    long long harga;
+    int stok;
+    Kategori kategori;
+    DetailBarang detail;
+};
+
+Barang * daftarBarang = nullptr;
+int jumlahBarang = 0;
+int kapasitas = 2;
+
+bool perbesarArray() {
+    int kapasitasBaru = kapasitas * 2;
+    if (kapasitasBaru > BATAS_BARANG) kapasitasBaru = BATAS_BARANG;
+    Barang* baru = new (nothrow) Barang[kapasitasBaru];
+    if (baru == nullptr) {
+        cout << "Memori tidak cukup. Barang belum ditambahkan.\n";
+        return false;
+    }
+    for (int i = 0; i < jumlahBarang; i++) {
+        baru[i] = daftarBarang[i];
+    }
+    delete[] daftarBarang;
+    daftarBarang = baru;
+    kapasitas = kapasitasBaru;
+    cout << "Kapasitas array bertambah menjadi " << kapasitas << ".\n";
+    return true;
+}
+
+bool inisialisasiDataAwal() {
+    const int JUMLAH_AWAL = 6;
+    Barang dataAwal[JUMLAH_AWAL] = {
+        {"Roti Coklat", 5000, 20, MAKANAN, {80}},
+        {"Mie Instan", 3500, 25, MAKANAN, {85}},
+        {"Biskuit", 8000, 15, MAKANAN, {150}},
+        {"Air Mineral", 4000, 30, MINUMAN, {}},
+        {"Teh Botol", 6000, 20, MINUMAN, {}},
+        {"Kopi Susu", 10000, 10, MINUMAN, {}}
+    };
+
+    dataAwal[3].detail.volumeMl = 600;
+    dataAwal[4].detail.volumeMl = 350;
+    dataAwal[5].detail.volumeMl = 250;
+
+    while (kapasitas < JUMLAH_AWAL) {
+        if (!perbesarArray()) return false;
+    }
+    for (int i = 0; i < JUMLAH_AWAL; i++) {
+        daftarBarang[i] = dataAwal[i];
+    }
+    jumlahBarang = JUMLAH_AWAL;
+    cout << "6 barang awal (3 makanan dan 3 minuman) siap digunakan.\n";
+    return true;
+}
+
+bool bacaTeks(const string& pesan, string& hasil) {
+    while (true) {
+        cout << pesan;
+        if (!getline(cin, hasil)) return false;
+        if (hasil.find_first_not_of(" \t\r") == string::npos) {
+            cout << "Input tidak boleh kosong.\n";
+            continue;
+        }
+
+        istringstream pemeriksaan(hasil);
+        string perintah, sisa;
+        pemeriksaan >> perintah;
+        if (perintah == "/batal" && !(pemeriksaan >> sisa)) {
+            cout << "Proses dibatalkan. Kembali ke menu utama.\n";
+            return false;
+        }
+        return true;
+    }
+}
+
+bool bacaAngka(const string& pesan, long long minimum,
+               long long maksimum, long long& hasil) {
+    string baris;
+    while (true) {
+        if (!bacaTeks(pesan, baris)) return false;
+
+        istringstream input(baris);
+        long long angka;
+        char sisa;
+
+        if ((input >> angka) && !(input >> sisa)
+            && angka >= minimum && angka <= maksimum) {
+            hasil = angka;
+            return true;
+        }
+        cout << "Masukkan bilangan bulat antara " << minimum
+             << " dan " << maksimum << ".\n";
+    }
+}
+
+bool bacaJawaban(const string& pesan, bool& ya) {
+    string baris;
+    while (true) {
+        if (!bacaTeks(pesan, baris)) return false;
+        istringstream input(baris);
+        char jawaban, sisa;
+        if ((input >> jawaban) && !(input >> sisa)) {
+            if (jawaban == 'y' || jawaban == 'Y') {
+                ya = true;
+                return true;
+            }
+            if (jawaban == 'n' || jawaban == 'N') {
+                ya = false;
+                return true;
+            }
+        }
+        cout << "Jawab dengan y atau n.\n";
+    }
+}
 
 void tambahBarang() {
-    if (jumlahBarang == MAKS_BARANG) {
-        cout << "Penyimpanan penuh. Maksimal 100 barang.\n";
+    if (jumlahBarang == BATAS_BARANG) {
+        cout << "Batas " << BATAS_BARANG << " jenis barang telah tercapai.\n";
         return;
     }
 
-    string namaBaru;
-    long long hargaBaru;
-    int stokBaru;
-
+    Barang data{};
+    long long stokBaru, pilihanKategori, ukuran;
     cout << "\n--- TAMBAH BARANG ---\n";
-    cout << "Nama barang: ";
-    getline(cin >> ws, namaBaru);
-    if (!cin) return;
+    if (!bacaTeks("Nama barang: ", data.nama)) return;
+    if (!bacaAngka("Harga satuan (Rp): ", 1, MAKS_HARGA, data.harga)) return;
+    if (!bacaAngka("Stok: ", 0, MAKS_STOK, stokBaru)) return;
+    data.stok = static_cast<int>(stokBaru);
 
-    cout << "Harga satuan (Rp): ";
-    cin >> hargaBaru;
-    if (!cin) return;
+    cout << "Kategori:\n1. Makanan\n2. Minuman\n";
+    if (!bacaAngka("Pilih kategori: ", 1, 2, pilihanKategori)) return;
+    data.kategori = static_cast<Kategori>(pilihanKategori);
 
-    cout << "Stok: ";
-    cin >> stokBaru;
-    if (!cin) return;
-
-    if (hargaBaru <= 0 || stokBaru < 0) {
-        cout << "Harga harus positif dan stok tidak boleh negatif.\n";
-        return;
+    switch (data.kategori) {
+        case MAKANAN:
+            if (!bacaAngka("Berat per barang (gram): ", 1, 1000000, ukuran)) return;
+            data.detail.beratGram = static_cast<int>(ukuran);
+            break;
+        case MINUMAN:
+            if (!bacaAngka("Volume per barang (ml): ", 1, 1000000, ukuran)) return;
+            data.detail.volumeMl = static_cast<int>(ukuran);
+            break;
     }
 
-    nama[jumlahBarang] = namaBaru;
-    harga[jumlahBarang] = hargaBaru;
-    stok[jumlahBarang] = stokBaru;
+    if (jumlahBarang == kapasitas && !perbesarArray()) return;
+    daftarBarang[jumlahBarang] = data;
     jumlahBarang++;
-
     cout << "Barang berhasil ditambahkan.\n";
+}
+
+void tampilkanBarang(int i) {
+    cout << i + 1 << ". " << daftarBarang[i].nama
+         << " | Harga: Rp" << daftarBarang[i].harga
+         << " | Stok: " << daftarBarang[i].stok;
+    switch (daftarBarang[i].kategori) {
+        case MAKANAN:
+            cout << " | Makanan | Berat: " << daftarBarang[i].detail.beratGram << " gram\n";
+            break;
+        case MINUMAN:
+            cout << " | Minuman | Volume: " << daftarBarang[i].detail.volumeMl << " ml\n";
+            break;
+    }
 }
 
 void lihatBarang() {
@@ -52,13 +190,39 @@ void lihatBarang() {
         cout << "Belum ada barang.\n";
         return;
     }
-
     for (int i = 0; i < jumlahBarang; i++) {
-        cout << i + 1 << ". " << nama[i]
-             << " | Harga: Rp" << harga[i]
-             << " | Stok: " << stok[i] << '\n';
+        tampilkanBarang(i);
     }
     cout << "Jumlah jenis barang: " << jumlahBarang << '\n';
+}
+
+void tambahStok() {
+    cout << "\n--- TAMBAH STOK ---\n";
+    if (jumlahBarang == 0) {
+        cout << "Belum ada barang. Tambahkan barang terlebih dahulu.\n";
+        return;
+    }
+    lihatBarang();
+    long long nomorBarang, tambahan;
+    if (!bacaAngka("Pilih nomor barang (0 = batal): ",
+                   0, jumlahBarang, nomorBarang)) return;
+    if (nomorBarang == 0) {
+        cout << "Penambahan stok dibatalkan.\n";
+        return;
+    }
+
+    int id = static_cast<int>(nomorBarang) - 1;
+    int ruangTersisa = MAKS_STOK - daftarBarang[id].stok;
+    if (ruangTersisa == 0) {
+        cout << "Stok barang sudah mencapai batas " << MAKS_STOK << ".\n";
+        return;
+    }
+    cout << "Barang: " << daftarBarang[id].nama
+         << " | Stok saat ini: " << daftarBarang[id].stok << '\n';
+    if (!bacaAngka("Jumlah stok yang ditambahkan: ", 1, ruangTersisa, tambahan)) return;
+    daftarBarang[id].stok += static_cast<int>(tambahan);
+    cout << "Stok " << daftarBarang[id].nama << " berhasil ditambah " << tambahan
+         << ". Stok sekarang: " << daftarBarang[id].stok << '\n';
 }
 
 void cariBarang() {
@@ -67,41 +231,23 @@ void cariBarang() {
         cout << "Belum ada barang untuk dicari.\n";
         return;
     }
-
     string kataKunci;
-    cout << "Masukkan kata kunci nama barang: ";
-    getline(cin >> ws, kataKunci);
-    if (!cin) return;
+    if (!bacaTeks("Masukkan kata kunci nama barang: ", kataKunci)) return;
 
     bool ditemukan = false;
     for (int i = 0; i < jumlahBarang; i++) {
-        if (nama[i].find(kataKunci) != string::npos) {
-            cout << i + 1 << ". " << nama[i]
-                 << " | Harga: Rp" << harga[i]
-                 << " | Stok: " << stok[i] << '\n';
+        if (daftarBarang[i].nama.find(kataKunci) != string::npos) {
+            tampilkanBarang(i);
             ditemukan = true;
         }
     }
-
     if (!ditemukan) {
         cout << "Barang dengan kata kunci \"" << kataKunci << "\" tidak ditemukan.\n";
     }
 }
 
-void tukarHarga(long long* a, long long* b) {
-    long long sementara = *a;
-    *a = *b;
-    *b = sementara;
-}
-
-void tukarNama(string* a, string* b) {
-    string sementara = *a;
-    *a = *b;
-    *b = sementara;
-}
-
-void tukarStok(int* a, int* b) {
-    int sementara = *a;
+void tukarBarang(Barang* a, Barang* b) {
+    Barang sementara = *a;
     *a = *b;
     *b = sementara;
 }
@@ -112,124 +258,140 @@ void urutkanBarang() {
         cout << "Minimal butuh 2 barang untuk diurutkan.\n";
         return;
     }
-
-    int kriteria;
-    cout << "Pilih kriteria urutan harga:\n";
-    cout << "1. Termurah ke Termahal\n";
-    cout << "2. Termahal ke Termurah\n";
-    cout << "Pilihan: ";
-    if (!(cin >> kriteria)) {
-        cin.clear();
-        cin.ignore(10000, '\n');
-        cout << "Input kriteria tidak valid.\n";
-        return;
-    }
-
-    if (kriteria != 1 && kriteria != 2) {
-        cout << "Pilihan kriteria harus 1 atau 2.\n";
-        return;
-    }
+    long long kriteria;
+    cout << "1. Termurah ke Termahal\n2. Termahal ke Termurah\n";
+    if (!bacaAngka("Pilihan: ", 1, 2, kriteria)) return;
 
     for (int i = 0; i < jumlahBarang - 1; i++) {
         for (int j = 0; j < jumlahBarang - 1 - i; j++) {
-            bool perluTukar = false;
+            bool perluTukar;
             if (kriteria == 1) {
-                perluTukar = harga[j] > harga[j + 1];
+                perluTukar = daftarBarang[j].harga > daftarBarang[j + 1].harga;
             } else {
-                perluTukar = harga[j] < harga[j + 1];
+                perluTukar = daftarBarang[j].harga < daftarBarang[j + 1].harga;
             }
-
             if (perluTukar) {
-                tukarHarga(&harga[j], &harga[j + 1]);
-                tukarNama(&nama[j], &nama[j + 1]);
-                tukarStok(&stok[j], &stok[j + 1]);
+                tukarBarang(&daftarBarang[j], &daftarBarang[j + 1]);
             }
         }
     }
-
-    cout << "\n--- DATA TERURUT ---\n";
-    for (int i = 0; i < jumlahBarang; i++) {
-        cout << i + 1 << ". " << nama[i]
-             << " | Harga: Rp" << harga[i]
-             << " | Stok: " << stok[i] << '\n';
-    }
+    cout << "Data berhasil diurutkan.\n";
+    lihatBarang();
 }
 
-void transaksi() {
+void prosesTransaksi(int* keranjang) {
     cout << "\n--- TRANSAKSI KASIR ---\n";
     if (jumlahBarang == 0) {
         cout << "Belum ada barang untuk ditransaksikan.\n";
         return;
     }
 
-    const int STRUK_MAKS = 100;
-    string namaItem[STRUK_MAKS];
-    long long hargaItem[STRUK_MAKS];
-    int jumlahItem[STRUK_MAKS];
-    long long subtotalItem[STRUK_MAKS];
-    int jumlahJenisDibeli = 0;
     long long totalBayar = 0;
+    bool lanjut = true;
 
-    char lanjut = 'y';
-    while ((lanjut == 'y' || lanjut == 'Y') && jumlahJenisDibeli < STRUK_MAKS) {
-        cout << "\nDaftar Barang:\n";
-        for (int i = 0; i < jumlahBarang; i++) {
-            cout << i + 1 << ". " << nama[i]
-                 << " | Harga: Rp" << harga[i]
-                 << " | Stok: " << stok[i] << '\n';
+    while (lanjut) {
+        lihatBarang();
+        cout << "Stok daftar belum dikurangi pesanan yang belum dibayar.\n";
+        long long nomorBarang, jumlahBeli;
+        if (!bacaAngka("Pilih nomor barang (0 = batalkan transaksi): ",
+                       0, jumlahBarang, nomorBarang)) {
+            cout << "Transaksi dibatalkan. Stok tidak berubah.\n";
+            return;
+        }
+        if (nomorBarang == 0) {
+            cout << "Transaksi dibatalkan. Stok tidak berubah.\n";
+            return;
         }
 
-        int nomorBarang;
-        int jumlahBeli;
-
-        cout << "Pilih nomor barang: ";
-        if (!(cin >> nomorBarang)) return;
-
-        int id = nomorBarang - 1;
-        if (id < 0 || id >= jumlahBarang) {
-            cout << "Nomor barang tidak valid.\n";
-        } else {
-            cout << "Masukkan jumlah beli: ";
-            if (!(cin >> jumlahBeli)) return;
-
-            if (jumlahBeli <= 0) {
-                cout << "Jumlah beli harus lebih dari 0.\n";
-            } else if (jumlahBeli > stok[id]) {
-                cout << "Stok tidak cukup. Sisa stok: " << stok[id] << '\n';
-            } else {
-                long long subtotal = harga[id] * jumlahBeli;
-                stok[id] -= jumlahBeli;
-
-                namaItem[jumlahJenisDibeli] = nama[id];
-                hargaItem[jumlahJenisDibeli] = harga[id];
-                jumlahItem[jumlahJenisDibeli] = jumlahBeli;
-                subtotalItem[jumlahJenisDibeli] = subtotal;
-                jumlahJenisDibeli++;
-
-                totalBayar += subtotal;
-                cout << "Ditambahkan ke pesanan (Subtotal: Rp" << subtotal << ").\n";
-            }
+        int id = static_cast<int>(nomorBarang) - 1;
+        int sisaStok = daftarBarang[id].stok - keranjang[id];
+        if (sisaStok == 0) {
+            cout << "Stok yang bisa ditambahkan ke keranjang sudah habis.\n";
+            continue;
+        }
+        cout << "Sisa yang bisa dibeli: " << sisaStok << '\n';
+        if (!bacaAngka("Jumlah beli: ", 1, sisaStok, jumlahBeli)) {
+            cout << "Transaksi dibatalkan. Stok tidak berubah.\n";
+            return;
         }
 
-        cout << "Tambah item lain? (y/n): ";
-        cin >> lanjut;
-        if (!cin) return;
+        long long subtotal = daftarBarang[id].harga * jumlahBeli;
+        if (subtotal > MAKS_UANG - totalBayar) {
+            cout << "Total pesanan melebihi batas pembayaran. Item tidak ditambahkan.\n";
+            continue;
+        }
+        keranjang[id] += static_cast<int>(jumlahBeli);
+        totalBayar += subtotal;
+        cout << "Ditambahkan ke pesanan (Subtotal: Rp" << subtotal << ").\n";
+        if (!bacaJawaban("Tambah item lain? (y/n): ", lanjut)) {
+            cout << "Transaksi dibatalkan. Stok tidak berubah.\n";
+            return;
+        }
     }
 
-    if (jumlahJenisDibeli == 0) {
-        cout << "Tidak ada item yang dibeli.\n";
+    cout << "\n--- RINGKASAN PESANAN ---\n";
+    for (int i = 0; i < jumlahBarang; i++) {
+        if (keranjang[i] > 0) {
+            cout << daftarBarang[i].nama << " (" << keranjang[i] << " x Rp" << daftarBarang[i].harga
+                 << ") = Rp" << daftarBarang[i].harga * keranjang[i] << '\n';
+        }
+    }
+    cout << "TOTAL BAYAR: Rp" << totalBayar << '\n';
+
+    bool konfirmasi;
+    if (!bacaJawaban("Lanjut ke pembayaran? (y/n): ", konfirmasi)
+        || !konfirmasi) {
+        cout << "Transaksi dibatalkan. Stok tidak berubah.\n";
         return;
     }
 
+    long long uangBayar;
+    while (true) {
+        if (!bacaAngka("Uang pembayaran (Rp, 0 = batalkan): ",
+                       0, MAKS_UANG, uangBayar) || uangBayar == 0) {
+            cout << "Transaksi dibatalkan. Stok tidak berubah.\n";
+            return;
+        }
+        if (uangBayar >= totalBayar) break;
+        cout << "Uang kurang Rp" << totalBayar - uangBayar
+             << ". Masukkan ulang jumlah uang pembayaran.\n";
+    }
+
+    for (int i = 0; i < jumlahBarang; i++) {
+        daftarBarang[i].stok -= keranjang[i];
+    }
+
+
+
     cout << "\n================ STRUK PEMBAYARAN ================\n";
-    for (int i = 0; i < jumlahJenisDibeli; i++) {
-        cout << i + 1 << ". " << namaItem[i]
-             << " (" << jumlahItem[i] << " x Rp" << hargaItem[i] << ")"
-             << " = Rp" << subtotalItem[i] << '\n';
+    int nomorItem = 1;
+    for (int i = 0; i < jumlahBarang; i++) {
+        if (keranjang[i] > 0) {
+            cout << nomorItem << ". " << daftarBarang[i].nama
+                 << " (" << keranjang[i] << " x Rp" << daftarBarang[i].harga << ")"
+                 << " = Rp" << daftarBarang[i].harga * keranjang[i] << '\n';
+            nomorItem++;
+        }
     }
     cout << "--------------------------------------------------\n";
     cout << "TOTAL BAYAR: Rp" << totalBayar << '\n';
+    cout << "UANG BAYAR: Rp" << uangBayar << '\n';
+    cout << "KEMBALIAN: Rp" << uangBayar - totalBayar << '\n';
     cout << "==================================================\n";
+}
+
+void transaksi() {
+    if (jumlahBarang == 0) {
+        cout << "Belum ada barang untuk ditransaksikan.\n";
+        return;
+    }
+    int* keranjang = new (nothrow) int[jumlahBarang]{};
+    if (keranjang == nullptr) {
+        cout << "Memori keranjang tidak cukup.\n";
+        return;
+    }
+    prosesTransaksi(keranjang);
+    delete[] keranjang;
 }
 
 void tampilkanMenu() {
@@ -237,43 +399,61 @@ void tampilkanMenu() {
     cout << "1. Tambah barang\n";
     cout << "2. Lihat barang\n";
     cout << "3. Cari barang\n";
-    cout << "4. Urutkan barang (belum tersedia)\n";
-    cout << "5. Transaksi      (belum tersedia)\n";
-    cout << "6. Keluar\n";
-    cout << "Pilih menu: ";
+    cout << "4. Urutkan barang\n";
+    cout << "5. Transaksi\n";
+    cout << "6. Tambah stok\n";
+    cout << "7. Keluar\n";
+    cout << "Ketik /batal pada isian apa pun untuk kembali ke menu utama.\n";
 }
 
 int main() {
-    int pilihan = 0;
+    daftarBarang = new (nothrow) Barang[kapasitas];
+    if (daftarBarang == nullptr) {
+        cerr << "Gagal mengalokasikan memori barang.\n";
+        return 1;
+    }
 
+    if (!inisialisasiDataAwal()) {
+        delete[] daftarBarang;
+        daftarBarang = nullptr;
+        return 1;
+    }
+    cout << "Data hanya tersimpan selama program berjalan.\n";
+    long long pilihan = 0;
     do {
         tampilkanMenu();
-        if (cin >> pilihan) {
-            if (pilihan == 1) {
+        if (!bacaAngka("Pilih menu: ", 1, 7, pilihan)) {
+            if (!cin) break;
+            continue;
+        }
+        switch (pilihan) {
+            case 1:
                 tambahBarang();
-            } else if (pilihan == 2) {
+                break;
+            case 2:
                 lihatBarang();
-            } else if (pilihan == 3) {
+                break;
+            case 3:
                 cariBarang();
-            } else if (pilihan == 4) {
+                break;
+            case 4:
                 urutkanBarang();
-            } else if (pilihan == 5){
+                break;
+            case 5:
                 transaksi();
-            } else if (pilihan == 6){
-                cout << "Terima kasih. Program selesai.\n";
-            } else {
-                cout << "Pilihan harus antara 1 sampai 6.\n";
-            }
+                break;
+            case 6:
+                tambahStok();
+                break;
+            case 7:
+                break;
         }
+        if (!cin) break;
+    } while (pilihan != 7);
 
-        if (cin.fail()) {
-            if (cin.eof()) break;
-            cin.clear();
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
-            cout << "Input angka tidak valid. Silakan ulangi dari menu.\n";
-        }
-    } while (pilihan != 6);
-
+    delete[] daftarBarang;
+    daftarBarang = nullptr;
+    cout << "Terima kasih. Program selesai.\n";
     return 0;
 }
 
